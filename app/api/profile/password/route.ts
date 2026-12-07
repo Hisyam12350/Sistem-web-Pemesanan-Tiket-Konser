@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
-import { getApiBaseUrl, getServerAuthToken } from "@/lib/auth";
+import {
+  AUTH_COOKIE_NAME,
+  getApiBaseUrl,
+  getServerAuthToken,
+  isHttpsRequest,
+} from "@/lib/auth";
 
 interface ExpressPasswordResponse {
   success?: boolean;
   message?: string;
+  token?: string;
   errors?: Record<string, string[] | undefined> | Array<{ message?: string }>;
 }
 
@@ -67,11 +73,15 @@ export async function PUT(request: Request) {
     );
   }
 
-  if (newPassword.length < 8 || newPassword.length > 72) {
+  if (
+    newPassword.length < 8 ||
+    Buffer.byteLength(newPassword, "utf8") > 72
+  ) {
     return NextResponse.json(
       {
         success: false,
-        message: "Kata sandi baru minimal 8 karakter dan maksimal 72 karakter.",
+        message:
+          "Kata sandi baru minimal 8 karakter dan maksimal 72 byte (karakter non-ASCII/emoji memakan lebih dari 1 byte).",
       },
       { status: 400 }
     );
@@ -132,13 +142,26 @@ export async function PUT(request: Request) {
       );
     }
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         success: true,
         message: payload.message || "Kata sandi berhasil diperbarui.",
       },
       { status: 200 }
     );
+
+    // Perbarui cookie sesi dengan JWT baru (token_version terbaru) agar sesi aktif tidak ter-logout.
+    if (typeof payload.token === "string" && payload.token.length > 0) {
+      response.cookies.set(AUTH_COOKIE_NAME, payload.token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: isHttpsRequest(request),
+        path: "/",
+        maxAge: 60 * 60 * 24,
+      });
+    }
+
+    return response;
   } catch (error) {
     const isTimeout =
       error instanceof Error && error.name === "TimeoutError";
