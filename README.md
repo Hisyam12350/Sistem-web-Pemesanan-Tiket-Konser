@@ -76,7 +76,7 @@ Menggunakan `AdminShell` (`AdminSidebar`, `AdminTopbar`, `AdminToastContext`, `L
 ### 3. Portal Gate Check-In Scanner (`/scanner/*`)
 Menggunakan `ScannerShell` (topbar dark navy `#091e42`, tombol **Kembali ke Backoffice** & badge **Mode Admin Override** khusus `Admin`/`SuperAdmin`, `ScannerProfileModal`, `ScannerToastContext`, `LogoutConfirmModal`):
 - **`/scanner/events`** — Pilih Event Gate Check-In (*Master-Detail Split Workspace*):
-  - Memuat paralel `GET /api/scanner/assigned-events` (event terenkripsi 1-query lengkap dengan `checkin_window` & `server_time`) dan total scan pribadi.
+  - Memuat paralel `GET /api/scanner/assigned-events` (1-query yang sudah diperkaya data venue, genre, kuota, terjual, check-in, `checkin_window`, & `server_time`) dan total scan pribadi.
   - 4 KPI interaktif, filter status jendela check-in, pencarian event, panel detail timeline jendela check-in (berbasis offset jam server), progres kehadiran, dan tombol **Buka Scanner Pintu Masuk**.
   - **Drawer Rekap** (`ScannerRecapDrawer`): 2 tab (*Rekap Gate Event* & *Riwayat Saya* dengan filter `Semua Event` / `Event Ini Saja`), pencarian server-side `?q=`, paginasi, serta tombol **Export CSV** untuk kedua tab.
 - **`/scanner/events/[id]`** — Live QR Scanner & Rekap Check-In (*Balanced Split Gate Terminal*):
@@ -85,7 +85,7 @@ Menggunakan `ScannerShell` (topbar dark navy `#091e42`, tombol **Kembali ke Back
     - Decode QR real-time (`jsqr`, `inversionAttempts: "attemptBoth"`, throttle ~120ms, cooldown 3 detik per kode sama, jeda otomatis saat tab tidak aktif `document.hidden`).
     - Dropdown pemilihan perangkat kamera dengan deteksi hot-plug `devicechange`, deteksi putus koneksi `ended`, pesan error spesifik (`NotAllowedError`, `NotFoundError`, `NotReadableError`, `OverconstrainedError`), dan tombol recovery **Coba Lagi** / **Kamera Otomatis**.
     - **Mode USB Barcode/QR Scanner** + input manual `readOnly` saat submit agar fokus keyboard scanner USB HID tidak terlepas di tengah antrean check-in.
-    - Toggle **Kamera Aktif** dan **Suara Beep** (Web Audio API sintetis untuk *berhasil*, *duplikat*, dan *ditolak*).
+    - Toggle **Kamera Aktif** dan **Suara Beep** (Web Audio API sintetis untuk *berhasil*, *duplikat*, dan *ditolak*), dengan indikator batas kecepatan `60 scan/menit per petugas`.
   - **Kartu Hasil Validasi Real-Time** (`ScanValidationCard`):
     - 4 status visual (*Siap*, *Check-In Berhasil*, *Duplikat / Sudah Dipindai* lengkap dengan waktu & petugas pemindai pertama, *Tiket Ditolak*).
     - Menampilkan metadata penolakan `409` terstruktur (`reason`: `wrong_event` lengkap dengan nama & jadwal event asli tiket, `order_not_paid` dengan status order termasuk `refund_needed`, `pending_refund`, `ticket_inactive`, `event_not_open`, `window_not_open`, `window_closed`) beserta nama pemegang, kategori, dan nomor kursi.
@@ -157,7 +157,7 @@ web-tiket-konser/
 │   │   └── profile/page.tsx
 │   ├── scanner/                    # Portal Khusus Gate Check-In
 │   │   ├── layout.tsx              # Guard sesi Internal + ScannerShell
-│   │   └── events/                 # Pilih Event ([page.tsx]) & Live Gate ([id]/page.tsx)
+│   │   └── events/                 # Pilih Event (page.tsx) & Live Gate ([id]/page.tsx)
 │   └── api/                        # 35 Route BFF Proxy ke Express REST API
 ├── components/
 │   ├── auth/                       # Form login & tombol logout
@@ -185,7 +185,12 @@ npm install
 ### 2. Konfigurasi Environment
 Salin `.env.example` menjadi `.env.local`:
 ```bash
+# macOS / Linux / Git Bash
 cp .env.example .env.local
+```
+```powershell
+# Windows PowerShell
+Copy-Item .env.example .env.local
 ```
 
 Isi variabel di `.env.local`:
