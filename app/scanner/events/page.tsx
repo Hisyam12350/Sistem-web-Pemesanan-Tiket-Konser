@@ -1,33 +1,43 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getServerSessionUser } from "@/lib/auth";
-import { PortalSessionStub } from "@/components/auth/PortalSessionStub";
+import { getServerAuthToken, getServerSessionUser } from "@/lib/auth";
+import { getScannerEventsPageData } from "@/lib/scannerEvents";
+import { ScannerEventsClient } from "@/components/scanner/events/ScannerEventsClient";
+import { ScannerEventsSkeleton } from "@/components/scanner/events/ScannerEventsSkeleton";
+
+export const metadata: Metadata = {
+  title: "Pilih Event Gate Check-In",
+};
 
 async function ScannerEventsContent() {
-  const user = await getServerSessionUser();
+  const [user, token] = await Promise.all([
+    getServerSessionUser(),
+    getServerAuthToken(),
+  ]);
 
-  if (!user) {
+  if (!user || !token) {
     redirect("/login");
   }
 
+  const { sessionExpired, eventsOk, eventsStatus, eventsError, ...data } =
+    await getScannerEventsPageData(token);
+  void eventsOk;
+  void eventsStatus;
+  void eventsError;
+
+  if (sessionExpired) {
+    redirect("/login?expired=1");
+  }
+
   return (
-    <PortalSessionStub
-      title="Gate Scanner Events (Stub)"
-      routeLabel="Portal Petugas Scanner"
-      user={user}
-    />
+    <ScannerEventsClient initialData={data} currentUserRole={user.role} />
   );
 }
 
 export default function ScannerEventsPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#faf9fa] flex items-center justify-center text-xs text-slate-500">
-          Memverifikasi sesi petugas gate...
-        </div>
-      }
-    >
+    <Suspense fallback={<ScannerEventsSkeleton />}>
       <ScannerEventsContent />
     </Suspense>
   );

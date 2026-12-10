@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, Info } from "lucide-react";
+import { AlertCircle, Check, Info } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { AdminTopbar } from "@/components/admin/AdminTopbar";
@@ -100,7 +100,12 @@ export function AdminShell({
           }`}
         >
           <div className="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-xs font-medium max-w-sm">
-            {toast?.variant === "info" ? (
+            {toast?.variant === "error" ? (
+              <AlertCircle
+                className="w-4 h-4 text-rose-400 shrink-0"
+                aria-hidden="true"
+              />
+            ) : toast?.variant === "info" ? (
               <Info
                 className="w-4 h-4 text-blue-400 shrink-0"
                 aria-hidden="true"

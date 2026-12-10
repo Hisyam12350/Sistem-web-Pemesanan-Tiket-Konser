@@ -75,28 +75,28 @@ export function AdminSidebar({
       label: "Event Konser",
       href: "/admin/events",
       icon: Layers,
-      implemented: false,
+      implemented: true,
     },
     {
       id: "venues",
       label: "Tempat / Venue",
       href: "/admin/venues",
       icon: MapPin,
-      implemented: false,
+      implemented: true,
     },
     {
       id: "master-data",
       label: "Master Tipe & Genre",
       href: "/admin/master-data",
       icon: Tag,
-      implemented: false,
+      implemented: true,
     },
     {
       id: "orders",
       label: "Pesanan & Refund",
       href: "/admin/orders",
       icon: ClipboardCheck,
-      implemented: false,
+      implemented: true,
       badgeCount: needsRefundCount,
     },
     {
@@ -111,7 +111,7 @@ export function AdminSidebar({
       label: "Manajemen Pengguna",
       href: "/admin/users",
       icon: Users,
-      implemented: false,
+      implemented: true,
     },
   ];
 

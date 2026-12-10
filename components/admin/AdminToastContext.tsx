@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 
-export type AdminToastVariant = "success" | "info";
+export type AdminToastVariant = "success" | "info" | "error";
 
 interface AdminToastContextValue {
   showToast: (message: string, variant?: AdminToastVariant) => void;

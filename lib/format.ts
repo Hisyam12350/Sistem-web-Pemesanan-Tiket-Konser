@@ -62,6 +62,7 @@ function toWibParts(input: Date | string) {
     year: shifted.getUTCFullYear(),
     hours: shifted.getUTCHours(),
     minutes: shifted.getUTCMinutes(),
+    seconds: shifted.getUTCSeconds(),
   };
 }
 
@@ -97,6 +98,72 @@ export function formatShortDateWib(isoDate?: string | null): string {
 }
 
 /**
+ * Format an event ISO timestamp into separate deterministic WIB date & time parts
+ * (e.g. { date: "14 Nov 2026", time: "19:00 WIB" }).
+ */
+export function formatEventDatePartsWib(isoDate: string): {
+  date: string;
+  time: string;
+} {
+  const parts = toWibParts(isoDate);
+  if (!parts) {
+    return { date: "Jadwal belum ditentukan", time: "—" };
+  }
+
+  const monthName = ID_MONTHS_SHORT[parts.month];
+  return {
+    date: `${pad2(parts.day)} ${monthName} ${parts.year}`,
+    time: `${pad2(parts.hours)}:${pad2(parts.minutes)} WIB`,
+  };
+}
+
+/**
+ * Convert an ISO timestamp into a deterministic WIB (UTC+7) value suitable for
+ * `<input type="datetime-local">` ("YYYY-MM-DDTHH:mm").
+ */
+export function toWibDateTimeLocalValue(isoDate?: string | null): string {
+  if (!isoDate) return "";
+  const parts = toWibParts(isoDate);
+  if (!parts) return "";
+  return `${parts.year}-${pad2(parts.month + 1)}-${pad2(parts.day)}T${pad2(parts.hours)}:${pad2(parts.minutes)}`;
+}
+
+/**
+ * Convert a `<input type="datetime-local">` value ("YYYY-MM-DDTHH:mm" or with seconds)
+ * into an ISO 8601 string with explicit WIB offset ("YYYY-MM-DDTHH:mm:00+07:00")
+ * required by Express Zod `z.string().datetime({ offset: true })`.
+ */
+export function wibDateTimeLocalToIso(localValue: string): string | null {
+  const trimmed = localValue.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(
+    trimmed
+  );
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hours = Number(match[4]);
+  const minutes = Number(match[5]);
+  const seconds = match[6] ? Number(match[6]) : 0;
+
+  // Validate calendar bounds (reject e.g. 2026-02-31)
+  const check = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day ||
+    check.getUTCHours() !== hours ||
+    check.getUTCMinutes() !== minutes ||
+    check.getUTCSeconds() !== seconds
+  ) {
+    return null;
+  }
+
+  return `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${pad2(seconds)}+07:00`;
+}
+
+/**
  * Format an event ISO timestamp as "28 Nov 2026 • 19:30 WIB".
  */
 export function formatEventDateWib(isoDate: string): string {
@@ -121,6 +188,56 @@ export function formatExecutiveDateWib(dateInput: Date | string): string {
   const dayName = ID_DAYS[parts.dayOfWeek];
   const monthName = ID_MONTHS_LONG[parts.month];
   return `${dayName}, ${parts.day} ${monthName} ${parts.year} • ${pad2(parts.hours)}:${pad2(parts.minutes)} WIB`;
+}
+
+/**
+ * Format an ISO timestamp as deterministic WIB time "19:42" (UTC+7).
+ */
+export function formatTimeWib(isoDate?: string | null): string {
+  if (!isoDate) return "—";
+  const parts = toWibParts(isoDate);
+  if (!parts) return "—";
+  return `${pad2(parts.hours)}:${pad2(parts.minutes)}`;
+}
+
+/**
+ * Format an ISO timestamp as deterministic WIB time with seconds "18:42:15 WIB" (UTC+7).
+ */
+export function formatTimeWithSecondsWib(isoDate?: string | null): string {
+  if (!isoDate) return "—";
+  const parts = toWibParts(isoDate);
+  if (!parts) return "—";
+  return `${pad2(parts.hours)}:${pad2(parts.minutes)}:${pad2(parts.seconds)} WIB`;
+}
+
+/**
+ * Compute deterministic sold percentage, Indonesian label (handling small <1% values
+ * without misleading 0%), and minimum visible progress bar width.
+ */
+export function formatSoldPercentage(
+  sold: number,
+  total: number
+): { percent: number; label: string; barWidth: number } {
+  if (total <= 0 || sold <= 0) {
+    return { percent: 0, label: "0%", barWidth: 0 };
+  }
+  const raw = (sold / total) * 100;
+  const clamped = Math.min(100, Math.max(0, raw));
+  if (clamped >= 100) {
+    return { percent: 100, label: "100%", barWidth: 100 };
+  }
+  if (clamped < 0.1) {
+    return { percent: clamped, label: "<0,1%", barWidth: 2 };
+  }
+  const rounded1 = Math.round(clamped * 10) / 10;
+  const label = Number.isInteger(rounded1)
+    ? `${rounded1}%`
+    : `${String(rounded1).replace(".", ",")}%`;
+  return {
+    percent: rounded1,
+    label,
+    barWidth: Math.max(2, Math.min(100, clamped)),
+  };
 }
 
 /**

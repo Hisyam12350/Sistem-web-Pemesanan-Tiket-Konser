@@ -10,6 +10,25 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  async redirects() {
+    return [
+      {
+        source: "/",
+        destination: "/login",
+        permanent: false,
+      },
+      {
+        source: "/admin",
+        destination: "/admin/dashboard",
+        permanent: false,
+      },
+      {
+        source: "/profile",
+        destination: "/admin/profile",
+        permanent: false,
+      },
+    ];
+  },
   turbopack: {
     root: projectRoot,
     rules: {

@@ -12,14 +12,51 @@ interface AdminTopbarProps {
   onRequestLogout: () => void;
 }
 
-function getBreadcrumbTitle(pathname: string): string {
-  if (pathname.startsWith("/admin/events")) return "Manajemen Event Konser";
-  if (pathname.startsWith("/admin/venues")) return "Manajemen Tempat / Venue";
-  if (pathname.startsWith("/admin/master-data")) return "Master Tipe & Genre";
-  if (pathname.startsWith("/admin/orders")) return "Pesanan & Refund";
-  if (pathname.startsWith("/admin/users")) return "Manajemen Pengguna";
-  if (pathname.startsWith("/admin/profile")) return "Pengaturan Akun Petugas";
-  return "Dashboard Overview";
+interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
+
+function getBreadcrumbs(pathname: string): BreadcrumbItem[] {
+  if (pathname === "/admin/events/new") {
+    return [
+      { label: "Event Konser", href: "/admin/events" },
+      { label: "Buat Event Baru" },
+    ];
+  }
+  const editEventMatch = /^\/admin\/events\/(\d+)\/edit$/.exec(pathname);
+  if (editEventMatch) {
+    return [
+      { label: "Event Konser", href: "/admin/events" },
+      { label: `Edit Event ${editEventMatch[1]}` },
+    ];
+  }
+  const detailEventMatch = /^\/admin\/events\/(\d+)$/.exec(pathname);
+  if (detailEventMatch) {
+    return [
+      { label: "Event Konser", href: "/admin/events" },
+      { label: `Detail Operasional ${detailEventMatch[1]}` },
+    ];
+  }
+  if (pathname.startsWith("/admin/events")) {
+    return [{ label: "Event Konser" }];
+  }
+  if (pathname.startsWith("/admin/venues")) {
+    return [{ label: "Manajemen Tempat / Venue" }];
+  }
+  if (pathname.startsWith("/admin/master-data")) {
+    return [{ label: "Master Tipe & Genre" }];
+  }
+  if (pathname.startsWith("/admin/orders")) {
+    return [{ label: "Pesanan & Refund" }];
+  }
+  if (pathname.startsWith("/admin/users")) {
+    return [{ label: "Manajemen Pengguna" }];
+  }
+  if (pathname.startsWith("/admin/profile")) {
+    return [{ label: "Pengaturan Akun Petugas" }];
+  }
+  return [{ label: "Dashboard Overview" }];
 }
 
 export function AdminTopbar({
@@ -28,7 +65,7 @@ export function AdminTopbar({
   onRequestLogout,
 }: AdminTopbarProps) {
   const pathname = usePathname();
-  const pageTitle = getBreadcrumbTitle(pathname);
+  const breadcrumbs = getBreadcrumbs(pathname);
   const initials = getUserInitials(user.username);
   const isSuperAdmin = user.role === "SuperAdmin";
 
@@ -49,14 +86,40 @@ export function AdminTopbar({
           aria-label="Breadcrumb"
           className="flex items-center gap-2 text-xs font-medium text-slate-500 min-w-0"
         >
-          <span className="hidden sm:inline shrink-0">Portal Internal</span>
-          <ChevronRight
-            className="w-3.5 h-3.5 text-slate-400 hidden sm:inline shrink-0"
-            aria-hidden="true"
-          />
-          <span className="text-slate-900 font-semibold truncate">
-            {pageTitle}
-          </span>
+          <Link
+            href="/admin/dashboard"
+            className="hidden sm:inline shrink-0 hover:text-slate-800 transition-colors"
+          >
+            Portal Internal
+          </Link>
+          {breadcrumbs.map((crumb, index) => {
+            const isLast = index === breadcrumbs.length - 1;
+            return (
+              <span
+                key={crumb.label}
+                className="flex items-center gap-2 min-w-0"
+              >
+                <ChevronRight
+                  className={`w-3.5 h-3.5 text-slate-400 shrink-0 ${
+                    index === 0 ? "hidden sm:inline" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+                {crumb.href && !isLast ? (
+                  <Link
+                    href={crumb.href}
+                    className="hover:text-slate-800 transition-colors truncate"
+                  >
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  <span className="text-slate-900 font-semibold truncate">
+                    {crumb.label}
+                  </span>
+                )}
+              </span>
+            );
+          })}
         </nav>
       </div>
 

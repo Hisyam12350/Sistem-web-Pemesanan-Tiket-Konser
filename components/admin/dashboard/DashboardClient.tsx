@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   AlertTriangle,
@@ -160,19 +161,13 @@ export function DashboardClient({ data, user }: DashboardClientProps) {
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={() =>
-                showToast(
-                  "Form pendaftaran Event Konser baru akan tersedia pada tahap slicing Manajemen Event.",
-                  "info"
-                )
-              }
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#094cb2] hover:bg-[#073c8d] text-white text-xs sm:text-sm font-semibold transition-all shadow-md shadow-blue-700/20 active:scale-[0.98] cursor-pointer"
+            <Link
+              href="/admin/events/new"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#094cb2] hover:bg-[#073c8d] text-white text-xs sm:text-sm font-semibold transition-all shadow-md shadow-blue-700/20 active:scale-[0.98]"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
               <span>Buat Event Konser</span>
-            </button>
+            </Link>
           </div>
         </div>
 
@@ -614,18 +609,13 @@ export function DashboardClient({ data, user }: DashboardClientProps) {
                   {formatNumberId(data.metrics.totalOrdersCount)} total pesanan
                 </strong>
               </span>
-              <button
-                type="button"
-                onClick={() =>
-                  showToast(
-                    "Modul Arsip Pesanan & Refund segera hadir pada tahap slicing berikutnya."
-                  )
-                }
-                className="font-semibold text-[#094cb2] hover:text-[#073c8d] flex items-center gap-1 transition-colors cursor-pointer"
+              <Link
+                href="/admin/orders?tab=orders"
+                className="font-semibold text-[#094cb2] hover:text-[#073c8d] flex items-center gap-1 transition-colors"
               >
                 <span>Buka Seluruh Arsip Pesanan</span>
                 <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
+              </Link>
             </div>
           </section>
 
@@ -641,17 +631,12 @@ export function DashboardClient({ data, user }: DashboardClientProps) {
                     GET /api/events
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    showToast(
-                      "Modul Kelola Event Konser segera hadir pada tahap slicing berikutnya."
-                    )
-                  }
-                  className="text-xs font-semibold text-[#094cb2] hover:text-[#073c8d] transition-colors shrink-0 cursor-pointer"
+                <Link
+                  href="/admin/events"
+                  className="text-xs font-semibold text-[#094cb2] hover:text-[#073c8d] transition-colors shrink-0"
                 >
                   Kelola Event
-                </button>
+                </Link>
               </div>
 
               {/* Event List Rows */}
@@ -753,17 +738,12 @@ export function DashboardClient({ data, user }: DashboardClientProps) {
 
               {/* Bottom Card Action */}
               <div className="p-3 bg-slate-50/70 border-t border-slate-100 text-center">
-                <button
-                  type="button"
-                  onClick={() =>
-                    showToast(
-                      "Form pendaftaran konser baru segera hadir pada tahap slicing Manajemen Event."
-                    )
-                  }
-                  className="text-xs font-semibold text-[#094cb2] hover:text-[#073c8d] transition-colors cursor-pointer"
+                <Link
+                  href="/admin/events/new"
+                  className="text-xs font-semibold text-[#094cb2] hover:text-[#073c8d] transition-colors"
                 >
                   + Daftarkan Konser Baru
-                </button>
+                </Link>
               </div>
             </div>
           </aside>

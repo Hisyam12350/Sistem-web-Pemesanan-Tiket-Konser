@@ -17,6 +17,18 @@ export interface EventRecord {
   deskripsi: string | null;
   detail_lokasi: string | null;
   created_at?: string;
+  venues?: {
+    id: number;
+    nama_venue: string;
+    alamat: string;
+    kota: string | null;
+    kapasitas: number | null;
+    venue_type_id: number;
+  } | null;
+  genres?: {
+    id: number;
+    nama_genre: string;
+  } | null;
 }
 
 export interface OrderRecord {
@@ -26,6 +38,12 @@ export interface OrderRecord {
   status_order: OrderStatus;
   batas_waktu_bayar: string;
   created_at: string;
+  buyer_name?: string | null;
+  buyer_email?: string | null;
+  event_id?: number | string | null;
+  nama_event?: string | null;
+  waktu_event?: string | null;
+  total_tickets?: number;
 }
 
 export interface TicketCategoryRecord {
@@ -41,6 +59,7 @@ export interface NeedsRefundRecord {
   id: number | string;
   order_id: number | string;
   transaction_id: string | null;
+  payment_method?: string | null;
   amount: string | number;
   status: string;
   created_at: string;
@@ -48,6 +67,10 @@ export interface NeedsRefundRecord {
   cutsomer_id: number | string | null;
   username: string | null;
   email: string | null;
+  event_id?: number | string | null;
+  nama_event?: string | null;
+  waktu_event?: string | null;
+  total_tickets?: number | null;
 }
 
 export interface UserSummaryRecord {
@@ -102,6 +125,8 @@ export interface DashboardNeedsRefundItem {
   buyerName: string;
   buyerEmail: string;
   eventName: string;
+  totalTickets: number;
+  paymentMethod: string | null;
   amount: number;
   transactionId: string | null;
   orderStatus: OrderStatus;
@@ -188,15 +213,29 @@ const fetchNeedsRefundMemoized = cache(async (token: string) => {
   );
 });
 
+const fetchPendingRefundRequestsMemoized = cache(async (token: string) => {
+  return fetchBackendJson<Array<{ id: number | string }>>(
+    "/api/refunds?status=pending",
+    token
+  );
+});
+
 /**
- * Lightweight count fetcher used in AdminLayout for the persistent sidebar refund badge.
+ * Lightweight count fetcher used in AdminLayout for the persistent sidebar refund badge
+ * (gabungan needs_refund late payments + pengajuan refund pending dari customer).
  */
 export async function getNeedsRefundCount(token: string): Promise<number> {
-  const result = await fetchNeedsRefundMemoized(token);
-  if (!result.ok || !Array.isArray(result.data)) {
-    return 0;
-  }
-  return result.data.length;
+  const [lateRes, pendingRes] = await Promise.all([
+    fetchNeedsRefundMemoized(token),
+    fetchPendingRefundRequestsMemoized(token),
+  ]);
+  const lateCount =
+    lateRes.ok && Array.isArray(lateRes.data) ? lateRes.data.length : 0;
+  const pendingCount =
+    pendingRes.ok && Array.isArray(pendingRes.data)
+      ? pendingRes.data.length
+      : 0;
+  return lateCount + pendingCount;
 }
 
 /**
@@ -206,13 +245,12 @@ export async function getNeedsRefundCount(token: string): Promise<number> {
 export async function getDashboardData(token: string): Promise<DashboardData> {
   const startedAt = Date.now();
 
-  const [eventsRes, ordersRes, refundRes, categoriesRes, usersRes] =
+  const [eventsRes, ordersRes, refundRes, categoriesRes] =
     await Promise.all([
       fetchBackendJson<EventRecord[]>("/api/events"),
       fetchBackendJson<OrderRecord[]>("/api/orders", token),
       fetchNeedsRefundMemoized(token),
       fetchBackendJson<TicketCategoryRecord[]>("/api/ticket-categories"),
-      fetchBackendJson<UserSummaryRecord[]>("/api/users", token),
     ]);
 
   const apiLatencyMs = Math.max(1, Date.now() - startedAt);
@@ -224,13 +262,11 @@ export async function getDashboardData(token: string): Promise<DashboardData> {
   if (!categoriesRes.ok && categoriesRes.error) {
     partialErrors.push(categoriesRes.error);
   }
-  if (!usersRes.ok && usersRes.error) partialErrors.push(usersRes.error);
 
   const events = Array.isArray(eventsRes.data) ? eventsRes.data : [];
   const orders = Array.isArray(ordersRes.data) ? ordersRes.data : [];
   const needsRefundRaw = Array.isArray(refundRes.data) ? refundRes.data : [];
   const categories = Array.isArray(categoriesRes.data) ? categoriesRes.data : [];
-  const users = Array.isArray(usersRes.data) ? usersRes.data : [];
 
   const coreResults = [eventsRes.ok, ordersRes.ok, refundRes.ok];
   const okCoreCount = coreResults.filter(Boolean).length;
@@ -269,9 +305,9 @@ export async function getDashboardData(token: string): Promise<DashboardData> {
     quotaByEventId.set(eventId, prev);
   }
 
-  const userById = new Map<number, UserSummaryRecord>();
-  for (const u of users) {
-    userById.set(Number(u.id), u);
+  const orderById = new Map<number, OrderRecord>();
+  for (const ord of orders) {
+    orderById.set(Number(ord.id), ord);
   }
 
   const needsRefundOrderIds = new Set<number>(
@@ -318,16 +354,30 @@ export async function getDashboardData(token: string): Promise<DashboardData> {
       new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   );
 
-  // Respect Express globalLimiter (100 req / 15 min): only enrich event names
-  // for at most 6 prioritized order IDs (the 5 visible default rows + top refund).
+  // Populate event names directly from joined GET /api/orders & GET /api/payments/needs-refund responses first
+  const eventNameByOrderId = new Map<number, string>();
+  for (const ord of orders) {
+    if (ord.nama_event) {
+      eventNameByOrderId.set(Number(ord.id), ord.nama_event);
+    }
+  }
+  for (const ref of needsRefundRaw) {
+    const refOrderId = Number(ref.order_id);
+    if (ref.nama_event && !eventNameByOrderId.has(refOrderId)) {
+      eventNameByOrderId.set(refOrderId, ref.nama_event);
+    }
+  }
+
+  // Fallback to GET /api/orders/:id only for prioritized orders missing joined nama_event
   const detailTargetIds = Array.from(
     new Set([
       ...topAll.map((ord) => Number(ord.id)),
       ...needsRefundRaw.slice(0, 3).map((item) => Number(item.order_id)),
     ])
-  ).slice(0, 6);
+  )
+    .filter((id) => !eventNameByOrderId.has(id))
+    .slice(0, 4);
 
-  const eventNameByOrderId = new Map<number, string>();
   if (detailTargetIds.length > 0) {
     const detailResults = await Promise.all(
       detailTargetIds.map(async (orderId) => {
@@ -340,7 +390,12 @@ export async function getDashboardData(token: string): Promise<DashboardData> {
     );
 
     for (const { orderId, res } of detailResults) {
-      if (!res.ok || !res.data || !Array.isArray(res.data.items)) continue;
+      if (!res.ok || !res.data) continue;
+      if (res.data.order?.nama_event?.trim()) {
+        eventNameByOrderId.set(orderId, res.data.order.nama_event.trim());
+        continue;
+      }
+      if (!Array.isArray(res.data.items)) continue;
       const firstItem = res.data.items[0];
       if (!firstItem) continue;
       const eventId = categoryToEventId.get(Number(firstItem.kategori_id));
@@ -359,23 +414,25 @@ export async function getDashboardData(token: string): Promise<DashboardData> {
       ord.cutsomer_id !== null && ord.cutsomer_id !== undefined
         ? Number(ord.cutsomer_id)
         : null;
-    const matchedUser = customerId ? userById.get(customerId) : undefined;
     const matchedRefund = needsRefundRaw.find(
       (ref) => Number(ref.order_id) === orderId
     );
 
     const buyerName =
-      matchedUser?.username ||
+      ord.buyer_name ||
       matchedRefund?.username ||
       (customerId ? `Customer #${customerId}` : "Pembeli");
-    const buyerEmail = matchedUser?.email || matchedRefund?.email || "—";
+    const buyerEmail = ord.buyer_email || matchedRefund?.email || "—";
 
     return {
       id: orderId,
       orderCode: `#ORD-${orderId}`,
       buyerName,
       buyerEmail,
-      eventName: eventNameByOrderId.get(orderId) || "Tiket Event Ovation",
+      eventName:
+        ord.nama_event ||
+        eventNameByOrderId.get(orderId) ||
+        "Tiket Event Ovation",
       totalAmount: Number(ord.total_pembayaran) || 0,
       status: ord.status_order,
       isNeedsRefund: needsRefundOrderIds.has(orderId),
@@ -429,10 +486,16 @@ export async function getDashboardData(token: string): Promise<DashboardData> {
       const soldBarWidth =
         soldTickets === 0 ? 0 : isSoldOut ? 100 : Math.max(2, rawPercent);
 
+      const venueLocation = ev.venues
+        ? ev.venues.kota
+          ? `${ev.venues.nama_venue}, ${ev.venues.kota}`
+          : ev.venues.nama_venue
+        : ev.lokasi || "Lokasi belum diatur";
+
       return {
         id: evId,
         name: ev.nama_event,
-        location: ev.lokasi || "Lokasi belum diatur",
+        location: venueLocation,
         eventTime: ev.waktu_event,
         status: ev.status,
         isSoldOut,
@@ -453,7 +516,7 @@ export async function getDashboardData(token: string): Promise<DashboardData> {
         item.cutsomer_id !== null && item.cutsomer_id !== undefined
           ? Number(item.cutsomer_id)
           : null;
-      const matchedUser = customerId ? userById.get(customerId) : undefined;
+      const matchedOrder = orderById.get(orderId);
 
       return {
         paymentId: Number(item.id),
@@ -461,10 +524,21 @@ export async function getDashboardData(token: string): Promise<DashboardData> {
         orderCode: `#ORD-${orderId}`,
         buyerName:
           item.username ||
-          matchedUser?.username ||
+          matchedOrder?.buyer_name ||
           (customerId ? `Customer #${customerId}` : "Pembeli"),
-        buyerEmail: item.email || matchedUser?.email || "—",
-        eventName: eventNameByOrderId.get(orderId) || "Pesanan Tiket Konser",
+        buyerEmail: item.email || matchedOrder?.buyer_email || "—",
+        eventName:
+          item.nama_event?.trim() ||
+          matchedOrder?.nama_event ||
+          eventNameByOrderId.get(orderId) ||
+          "Pesanan Tiket Konser",
+        totalTickets: Math.max(
+          0,
+          Math.trunc(
+            Number(item.total_tickets ?? matchedOrder?.total_tickets ?? 0) || 0
+          )
+        ),
+        paymentMethod: item.payment_method?.trim() || null,
         amount: Number(item.amount) || 0,
         transactionId: item.transaction_id,
         orderStatus: item.status_order,
